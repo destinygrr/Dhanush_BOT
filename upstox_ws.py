@@ -293,9 +293,9 @@ class UpstoxWebSocket:
             logger.info("[WS] Initialising MarketDataStreamerV3...")
 
             self.streamer = upstox_client.MarketDataStreamerV3(
-                api_client      = self._api_client,
-                instrument_keys = list(self.subscriptions) or [INDEX_SYMBOL],
-                mode            = "full"
+            upstox_client.ApiClient(configuration),
+            instrumentKeys=self._initial_instrument_keys,
+            mode="full"
             )
 
             # Register event handlers
