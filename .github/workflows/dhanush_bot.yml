@@ -1,0 +1,75 @@
+# ============================================================
+# DHANUSH BOT — GitHub Actions Workflow
+#
+# ✅ MANUAL START ONLY — no cron
+# You manually click "Run workflow" at 9:10 AM every morning.
+# Bot auto-stops at 15:30 IST (~6hrs 20min from 9:10).
+# ============================================================
+
+name: 🏹 Dhanush BOT — Live Paper Trading
+
+on:
+  # ── MANUAL TRIGGER ONLY ──────────────────────────────────
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type YES to start Dhanush BOT'
+        required: true
+        default: 'YES'
+
+jobs:
+  dhanush-bot:
+    name: 🏹 Run Dhanush BOT
+    runs-on: ubuntu-latest
+    timeout-minutes: 390       # 6hrs 30min safety cap
+
+    env:
+      UPSTOX_API_KEY:       ${{ secrets.UPSTOX_API_KEY }}
+      UPSTOX_API_SECRET:    ${{ secrets.UPSTOX_API_SECRET }}
+      UPSTOX_ACCESS_TOKEN:  ${{ secrets.UPSTOX_ACCESS_TOKEN }}
+      TELEGRAM_BOT_TOKEN:   ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID:     ${{ secrets.TELEGRAM_CHAT_ID }}
+      TZ:                   Asia/Kolkata
+
+    steps:
+
+      - name: 📥 Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: 🐍 Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: 📦 Install Dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: ✅ Verify All Secrets Present
+        run: |
+          echo "Verifying secrets..."
+          [ -z "$UPSTOX_ACCESS_TOKEN" ] && echo "❌ UPSTOX_ACCESS_TOKEN missing" && exit 1
+          [ -z "$TELEGRAM_BOT_TOKEN"  ] && echo "❌ TELEGRAM_BOT_TOKEN missing"  && exit 1
+          [ -z "$TELEGRAM_CHAT_ID"    ] && echo "❌ TELEGRAM_CHAT_ID missing"     && exit 1
+          echo "✅ All secrets verified. Starting Dhanush BOT..."
+
+      - name: 🏹 Run Dhanush BOT
+        run: python dhanush_bot.py
+
+      - name: 📤 Upload Journal CSV
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dhanush-journal-${{ github.run_number }}
+          path: dhanush_journal.csv
+          retention-days: 90
+
+      - name: 📋 Upload Log File
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dhanush-log-${{ github.run_number }}
+          path: dhanush_bot.log
+          retention-days: 30
