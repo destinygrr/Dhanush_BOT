@@ -229,6 +229,53 @@ def send_friday_journal(cum_stats: dict):
     return success
 
 
+# ─── ALERT: GREEKS FILTER BLOCKED ENTRY ─────────────────────
+def alert_greeks_blocked(details: dict):
+    """Alert when OI triggers but the Greeks filter blocks the trade."""
+    from config import GAMMA_THRESHOLD, DELTA_POSITIVE_MIN, DELTA_NEGATIVE_MAX
+    now = datetime.now().strftime("%H:%M:%S")
+    ce = details.get("greeks_ce", {})
+    pe = details.get("greeks_pe", {})
+    oi_rows = details.get("oi_data", []) or []
+
+    oi_lines = ""
+    for s in oi_rows:
+        oi_lines += (
+            f"  • {s.get('strike')} {s.get('type')} | "
+            f"10m: {s.get('oi_10m_pct', 0)}% "
+            f"15m: {s.get('oi_15m_pct', 0)}% "
+            f"30m: {s.get('oi_30m_pct', 0)}% | "
+            f"{s.get('alert_level', '')}\n"
+        )
+    if not oi_lines:
+        oi_lines = "  • (none)\n"
+
+    ce_ok = ce.get("gamma", 0) >= GAMMA_THRESHOLD and ce.get("delta", 0) >= DELTA_POSITIVE_MIN
+    pe_ok = pe.get("gamma", 0) >= GAMMA_THRESHOLD and pe.get("delta", 0) <= DELTA_NEGATIVE_MAX
+
+    msg = (
+        f"{BOT_HEADER}\n"
+        f"━━━━━━━━━━━━━━━━━━━━\n"
+        f"⚠️ *GREEKS FILTER BLOCKED ENTRY*\n"
+        f"━━━━━━━━━━━━━━━━━━━━\n"
+        f"⏰ Time:   `{now}`\n"
+        f"🎯 ATM:    *{details.get('strike')}*  Expiry: `{details.get('expiry')}`\n"
+        f"📈 Spot:   `{details.get('spot')}`\n"
+        f"━━━━━━━━━━━━━━━━━━━━\n"
+        f"📡 *OI Triggers*\n{oi_lines}"
+        f"━━━━━━━━━━━━━━━━━━━━\n"
+        f"💎 *Greeks Filter*\n"
+        f"  Rule for CE: Γ ≥ {GAMMA_THRESHOLD} and Δ ≥ {DELTA_POSITIVE_MIN}\n"
+        f"  Rule for PE: Γ ≥ {GAMMA_THRESHOLD} and Δ ≤ {DELTA_NEGATIVE_MAX}\n"
+        f"  CE: Γ={ce.get('gamma')} Δ={ce.get('delta')} IV={round(ce.get('iv', 0)*100, 1)}% → {'✅' if ce_ok else '❌'}\n"
+        f"  PE: Γ={pe.get('gamma')} Δ={pe.get('delta')} IV={round(pe.get('iv', 0)*100, 1)}% → {'✅' if pe_ok else '❌'}\n"
+        f"━━━━━━━━━━━━━━━━━━━━\n"
+        f"📝 *Blocked because:* _{details.get('reason', '')}_\n"
+        f"🤔 _Review: was this filter right, or did we miss a good trade?_"
+    )
+    _send_message(msg)
+
+
 # ─── ALERT: NO SIGNAL DAY ────────────────────────────────────
 def alert_no_signal():
     now = datetime.now().strftime("%d %b %Y")

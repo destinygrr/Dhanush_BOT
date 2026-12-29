@@ -66,6 +66,7 @@ journal           = None
 instrument_master = None
 symbol_map        = {}     # "CE" → instrument_key, "PE" → instrument_key
 _trail_notified   = False
+_blocked_alert_key = None  # key of the last blocked entry we sent an alert for
 
 
 # ─── WebSocket Callbacks ──────────────────────────────────────
@@ -182,10 +183,35 @@ def strategy_scan():
         pe_symbol = pe_key
     )
 
+    global _blocked_alert_key
+
     logger.info(f"[SIGNAL] {signal['signal']} | {signal.get('reason', '')}")
 
     # ── Guard Checks ──────────────────────────────────────────
     if signal["signal"] == "NO_SIGNAL":
+        if signal.get("blocked_by_greeks"):
+            # Alert once per blocked entry (same ATM + same OI triggers).
+            oi_data = signal.get("oi_data", []) or []
+            key = (
+                atm,
+                expiry_str,
+                tuple(sorted((s.get("strike"), s.get("type")) for s in oi_data))
+            )
+            if key != _blocked_alert_key:
+                _blocked_alert_key = key
+                details = {
+                    "strike":   signal.get("strike"),
+                    "expiry":   expiry_str,
+                    "spot":     spot,
+                    "reason":   signal.get("reason", ""),
+                    "greeks_ce": signal.get("greeks_ce", {}),
+                    "greeks_pe": signal.get("greeks_pe", {}),
+                    "oi_data":  oi_data
+                }
+                tg.alert_greeks_blocked(details)
+        else:
+            # No OI trigger now: reset so the next blocked entry alerts again.
+            _blocked_alert_key = None
         return
     if paper_trader.open_position is not None:
         logger.info("[MAIN] Signal received but position already open.")
@@ -196,6 +222,9 @@ def strategy_scan():
     if datetime.now(IST).time() >= dtime(14, 30):
         logger.info("[MAIN] No new entries after 14:30.")
         return
+
+    # A real signal passed the filter: reset blocked-alert tracking.
+    _blocked_alert_key = None
 
     # ── Execute Paper Trade ───────────────────────────────────
     if signal["signal"] == "BUY_CE":

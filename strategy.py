@@ -163,9 +163,14 @@ class SignalEngine:
         # ─── NO SIGNAL ────────────────────────────────────────
         return {
             "signal": "NO_SIGNAL",
+            "blocked_by_greeks": True,
+            "strike": atm,
             "reason": (
                 f"⛔ OI triggered but Greeks filter blocked entry | "
                 f"CE: Γ={greeks_ce['gamma']} Δ={greeks_ce['delta']} | "
                 f"PE: Γ={greeks_pe['gamma']} Δ={greeks_pe['delta']}"
-            )
+            ),
+            "greeks_ce": greeks_ce,
+            "greeks_pe": greeks_pe,
+            "oi_data": oi_signals
         }
